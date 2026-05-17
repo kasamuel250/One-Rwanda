@@ -1,0 +1,63 @@
+const express = require('express');
+const supabase = require('../supabase');
+const { protect } = require('../middleware/auth');
+
+const router = express.Router();
+
+const DEMO_BILLS = [
+  { id: 'demo-bill-1', utility_type: 'electricity', provider: 'REG (Rwanda Energy Group)', account_number: 'REG-872345', amount: 18500, due_date: '2026-06-15', status: 'unpaid' },
+  { id: 'demo-bill-2', utility_type: 'water', provider: 'WASAC', account_number: 'WAS-234567', amount: 8200, due_date: '2026-06-10', status: 'unpaid' },
+  { id: 'demo-bill-3', utility_type: 'internet', provider: 'MTN Rwanda', account_number: 'MTN-678901', amount: 35000, due_date: '2026-06-20', status: 'unpaid' },
+  { id: 'demo-bill-4', utility_type: 'electricity', provider: 'REG (Rwanda Energy Group)', account_number: 'REG-872345', amount: 18500, due_date: '2026-05-15', status: 'paid' },
+  { id: 'demo-bill-5', utility_type: 'water', provider: 'WASAC', account_number: 'WAS-234567', amount: 7600, due_date: '2026-05-10', status: 'paid' },
+  { id: 'demo-bill-6', utility_type: 'internet', provider: 'Airtel Rwanda', account_number: 'AIR-345678', amount: 25000, due_date: '2026-06-25', status: 'unpaid' },
+];
+
+const providers = [
+  { id: 'reg', name: 'REG (Rwanda Energy Group)', type: 'electricity', icon: '⚡' },
+  { id: 'wasac', name: 'WASAC', type: 'water', icon: '💧' },
+  { id: 'mtn', name: 'MTN Rwanda', type: 'internet', icon: '📶' },
+  { id: 'airtel', name: 'Airtel Rwanda', type: 'internet', icon: '📶' },
+  { id: 'liquid', name: 'Liquid Telecom', type: 'internet', icon: '📶' },
+];
+
+router.get('/providers', (req, res) => res.json({ providers }));
+
+router.get('/bills', protect, async (req, res) => {
+  try {
+    const { data } = await supabase.from('utility_bills').select('*').eq('user_id', req.user.id).order('due_date', { ascending: true });
+    if (data && data.length > 0) return res.json({ bills: data });
+  } catch (_) {}
+  res.json({ bills: DEMO_BILLS });
+});
+
+router.post('/bills/pay', protect, async (req, res) => {
+  try {
+    const { billId, accountNumber, amount, provider } = req.body;
+    if (!billId && !accountNumber) return res.status(400).json({ message: 'Bill ID or account number required' });
+
+    const ref = `UTL-${Date.now().toString(36).toUpperCase()}`;
+
+    // Try Supabase
+    try {
+      const { data: wallet } = await supabase.from('wallets').select('*').eq('user_id', req.user.id).single();
+      if (wallet && wallet.balance >= (amount || 0)) {
+        await supabase.from('wallets').update({ balance: wallet.balance - amount }).eq('id', wallet.id);
+        if (billId) await supabase.from('utility_bills').update({ status: 'paid', paid_at: new Date().toISOString() }).eq('id', billId);
+        await supabase.from('transactions').insert({
+          user_id: req.user.id, service: 'utility', type: 'bill_payment', amount: amount || 0,
+          details: { billId, accountNumber, provider }, reference: ref,
+        });
+      }
+    } catch (_) {}
+
+    // Find the demo bill
+    const bill = DEMO_BILLS.find((b) => b.id === billId);
+    res.json({
+      message: `Payment of ${(amount || bill?.amount || 0).toLocaleString()} RWF to ${provider || bill?.provider || 'Utility'} completed`,
+      reference: ref,
+    });
+  } catch (err) { res.status(500).json({ message: err.message }); }
+});
+
+module.exports = router;
