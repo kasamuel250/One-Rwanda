@@ -101,11 +101,32 @@ const seedPrices = async () => {
   console.log(`Seeded ${prices.length} market prices`);
 };
 
+const seedHospitals = async () => {
+  const { count, error: countErr } = await supabase.from('hospitals').select('*', { count: 'exact', head: true });
+  if (countErr) throw countErr;
+  if (count > 0) { console.log('Hospitals already seeded'); return; }
+
+  const hospitals = [
+    { name: 'CHUK - Centre Hospitalier Universitaire de Kigali', location: 'Kigali', district: 'Nyarugenge', province: 'Kigali City', type: 'Referral', phone: '0788304321', image: 'https://images.unsplash.com/photo-1586773860418-d37222d8fce3?q=80&w=600&auto=format&fit=crop', specialties: ['General', 'Emergency', 'Surgery', 'Pediatrics', 'Maternity'] },
+    { name: 'King Faisal Hospital', location: 'Kacyiru', district: 'Gasabo', province: 'Kigali City', type: 'Private Referral', phone: '0788312000', image: 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?q=80&w=600&auto=format&fit=crop', specialties: ['Cardiology', 'Oncology', 'Surgery', 'Neurosurgery', 'Dialysis'] },
+    { name: 'Rwanda Military Hospital', location: 'Kanombe', district: 'Kicukiro', province: 'Kigali City', type: 'Referral', phone: '0788304000', image: 'https://images.unsplash.com/photo-1538108149393-fbbd81895907?q=80&w=600&auto=format&fit=crop', specialties: ['Orthopedics', 'Emergency', 'Surgery', 'Internal Medicine'] },
+    { name: 'Ruhengeri Hospital', location: 'Ruhengeri', district: 'Musanze', province: 'Northern', type: 'Provincial', phone: '0788303456', image: 'https://images.unsplash.com/photo-1587351021759-3772687fe598?q=80&w=600&auto=format&fit=crop', specialties: ['General', 'Maternity', 'Pediatrics', 'Emergency'] },
+    { name: 'Butare University Hospital', location: 'Butare', district: 'Huye', province: 'Southern', type: 'Teaching', phone: '0788304567', image: 'https://images.unsplash.com/photo-1516549655169-df83a0774514?q=80&w=600&auto=format&fit=crop', specialties: ['General', 'Internal Medicine', 'Surgery', 'Pediatrics', 'Dermatology'] },
+    { name: 'Kibungo Hospital', location: 'Kibungo', district: 'Ngoma', province: 'Eastern', type: 'Provincial', phone: '0788305678', image: 'https://images.unsplash.com/photo-1579154204601-01588f351e67?q=80&w=600&auto=format&fit=crop', specialties: ['General', 'Maternity', 'Emergency'] },
+    { name: 'Gisenyi Hospital', location: 'Gisenyi', district: 'Rubavu', province: 'Western', type: 'Provincial', phone: '0788306789', image: 'https://images.unsplash.com/photo-1551076805-e1869033e561?q=80&w=600&auto=format&fit=crop', specialties: ['General', 'Pediatrics', 'Maternity', 'Emergency'] },
+    { name: 'Kabgayi Hospital', location: 'Kabgayi', district: 'Muhanga', province: 'Southern', type: 'District', phone: '0788307890', image: 'https://images.unsplash.com/photo-1519494140681-8b17d830c3ff?q=80&w=600&auto=format&fit=crop', specialties: ['General', 'Maternity', 'Pediatrics'] },
+  ];
+  const { error } = await supabase.from('hospitals').insert(hospitals);
+  if (error) throw error;
+  console.log(`Seeded ${hospitals.length} hospitals`);
+};
+
 const seedAll = async () => {
   try {
     await seedProducts();
     await seedTraders();
     await seedPrices();
+    await seedHospitals();
     console.log('✅ All seed data loaded successfully');
   } catch (err) {
     console.error('❌ Seed error:', err.message);

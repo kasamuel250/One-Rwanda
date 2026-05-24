@@ -8,6 +8,9 @@ CREATE TABLE public.users (
   email TEXT UNIQUE NOT NULL,
   phone TEXT,
   national_id TEXT UNIQUE,
+  role TEXT DEFAULT 'citizen',
+  approval_status TEXT DEFAULT 'approved',
+  school_id UUID,
   address JSONB DEFAULT '{}',
   consent_flags INTEGER DEFAULT 0,
   created_at TIMESTAMPTZ DEFAULT NOW(),
@@ -310,6 +313,124 @@ CREATE TABLE public.university_applications (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- 21. Venues (stadiums, arenas, etc.)
+CREATE TABLE public.venues (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  name TEXT NOT NULL,
+  type TEXT CHECK (type IN ('stadium','arena','theatre','conference_hall','outdoor','other')) DEFAULT 'stadium',
+  location TEXT,
+  city TEXT DEFAULT 'Kigali',
+  capacity INTEGER,
+  description TEXT,
+  image_url TEXT,
+  amenities TEXT[] DEFAULT '{}',
+  is_active BOOLEAN DEFAULT true,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 22. Venue Sections (parts/zones of a venue)
+CREATE TABLE public.venue_sections (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  venue_id UUID REFERENCES public.venues(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  capacity INTEGER NOT NULL,
+  default_price NUMERIC(10,2) NOT NULL,
+  description TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 23. Sporting Events / Matches
+CREATE TABLE public.sporting_events (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  venue_id UUID REFERENCES public.venues(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  event_type TEXT CHECK (event_type IN ('football','basketball','volleyball','rugby','tennis','concert','theatre','conference','cultural','other')) DEFAULT 'football',
+  description TEXT,
+  event_date DATE NOT NULL,
+  event_time TIME,
+  image_url TEXT,
+  status TEXT CHECK (status IN ('upcoming','ongoing','completed','cancelled')) DEFAULT 'upcoming',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 24. Event Ticket Pricing (per section per event)
+CREATE TABLE public.event_ticket_pricing (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  event_id UUID REFERENCES public.sporting_events(id) ON DELETE CASCADE,
+  section_id UUID REFERENCES public.venue_sections(id) ON DELETE CASCADE,
+  price NUMERIC(10,2) NOT NULL,
+  available INTEGER NOT NULL,
+  total INTEGER NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 25. Ticket Bookings
+CREATE TABLE public.ticket_bookings (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID REFERENCES public.users(id) NOT NULL,
+  event_id UUID REFERENCES public.sporting_events(id) NOT NULL,
+  section_id UUID REFERENCES public.venue_sections(id) NOT NULL,
+  quantity INTEGER NOT NULL,
+  unit_price NUMERIC(10,2) NOT NULL,
+  total_amount NUMERIC(10,2) NOT NULL,
+  booking_reference TEXT UNIQUE NOT NULL,
+  status TEXT CHECK (status IN ('confirmed','cancelled','refunded')) DEFAULT 'confirmed',
+  payment_status TEXT DEFAULT 'pending',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 26. Schools Directory
+CREATE TABLE public.schools (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  name TEXT NOT NULL,
+  location TEXT,
+  district TEXT NOT NULL,
+  sector TEXT,
+  province TEXT NOT NULL,
+  type TEXT DEFAULT 'Public',
+  category TEXT CHECK (category IN ('academic','tvet')) DEFAULT 'academic',
+  combinations TEXT[] DEFAULT '{}',
+  trades TEXT,
+  students INTEGER DEFAULT 0,
+  image TEXT,
+  head_teacher_id UUID REFERENCES public.users(id),
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 27. School Applications
+CREATE TABLE public.school_applications (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID REFERENCES public.users(id) NOT NULL,
+  school_id UUID REFERENCES public.schools(id) NOT NULL,
+  school_name TEXT NOT NULL,
+  student_name TEXT NOT NULL,
+  previous_school TEXT,
+  combination TEXT NOT NULL,
+  phone TEXT,
+  email TEXT,
+  notes TEXT,
+  status TEXT CHECK (status IN ('pending','approved','rejected')) DEFAULT 'pending',
+  responded_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 28. Buyer Requests (for trader dashboard)
+CREATE TABLE public.buyer_requests (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  trader_id UUID REFERENCES public.users(id) NOT NULL,
+  buyer_name TEXT NOT NULL,
+  buyer_email TEXT,
+  buyer_phone TEXT,
+  product TEXT NOT NULL,
+  quantity NUMERIC NOT NULL,
+  unit TEXT DEFAULT 'kg',
+  budget NUMERIC,
+  location TEXT,
+  notes TEXT,
+  status TEXT CHECK (status IN ('pending','accepted','declined','completed')) DEFAULT 'pending',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- Indexes
 CREATE INDEX idx_transactions_user ON public.transactions(user_id);
 CREATE INDEX idx_transactions_created ON public.transactions(created_at DESC);
@@ -326,6 +447,20 @@ CREATE INDEX idx_utility_bills_user ON public.utility_bills(user_id);
 CREATE INDEX idx_utility_bills_status ON public.utility_bills(status);
 CREATE INDEX idx_digital_documents_user ON public.digital_documents(user_id);
 CREATE INDEX idx_micro_loans_user ON public.micro_loans(user_id);
+CREATE INDEX idx_venues_city ON public.venues(city);
+CREATE INDEX idx_sporting_events_date ON public.sporting_events(event_date);
+CREATE INDEX idx_sporting_events_type ON public.sporting_events(event_type);
+CREATE INDEX idx_sporting_events_venue ON public.sporting_events(venue_id);
+CREATE INDEX idx_event_ticket_pricing_event ON public.event_ticket_pricing(event_id);
+CREATE INDEX idx_ticket_bookings_user ON public.ticket_bookings(user_id);
+CREATE INDEX idx_schools_district ON public.schools(district);
+CREATE INDEX idx_schools_sector ON public.schools(sector);
+CREATE INDEX idx_schools_category ON public.schools(category);
+CREATE INDEX idx_school_applications_school ON public.school_applications(school_id);
+CREATE INDEX idx_school_applications_user ON public.school_applications(user_id);
+CREATE INDEX idx_school_applications_status ON public.school_applications(status);
+CREATE INDEX idx_buyer_requests_trader ON public.buyer_requests(trader_id);
+CREATE INDEX idx_buyer_requests_status ON public.buyer_requests(status);
 
 -- Disable RLS for demo
 ALTER TABLE public.users DISABLE ROW LEVEL SECURITY;
@@ -348,6 +483,142 @@ ALTER TABLE public.event_bookings DISABLE ROW LEVEL SECURITY;
 ALTER TABLE public.utility_bills DISABLE ROW LEVEL SECURITY;
 ALTER TABLE public.transit_routes DISABLE ROW LEVEL SECURITY;
 ALTER TABLE public.university_applications DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.venues DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.venue_sections DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.sporting_events DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.event_ticket_pricing DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.ticket_bookings DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.schools DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.school_applications DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.buyer_requests DISABLE ROW LEVEL SECURITY;
+
+-- New tables for v3.0 features
+
+-- 29. Announcements
+CREATE TABLE public.announcements (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT,
+  phone TEXT,
+  message TEXT NOT NULL,
+  status TEXT DEFAULT 'active',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 30. Hospitals
+CREATE TABLE public.hospitals (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  name TEXT NOT NULL,
+  location TEXT,
+  district TEXT,
+  province TEXT,
+  type TEXT,
+  phone TEXT,
+  image TEXT,
+  specialties JSONB DEFAULT '[]',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 31. Hospital Appointments
+CREATE TABLE public.hospital_appointments (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  patient_id UUID,
+  patient_name TEXT NOT NULL,
+  patient_email TEXT,
+  patient_phone TEXT,
+  hospital_id UUID,
+  hospital_name TEXT,
+  doctor_id UUID,
+  doctor_name TEXT,
+  date TEXT NOT NULL,
+  time TEXT,
+  reason TEXT,
+  status TEXT DEFAULT 'pending',
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 32. Police Stations
+CREATE TABLE public.police_stations (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  name TEXT NOT NULL,
+  location TEXT,
+  district TEXT,
+  province TEXT,
+  phone TEXT,
+  image TEXT,
+  services JSONB DEFAULT '[]',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 33. Police Reports
+CREATE TABLE public.police_reports (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID,
+  user_name TEXT NOT NULL,
+  user_email TEXT,
+  user_phone TEXT,
+  incident_type TEXT NOT NULL,
+  description TEXT NOT NULL,
+  location TEXT,
+  date_time TEXT,
+  status TEXT DEFAULT 'pending',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 34. Chat Messages
+CREATE TABLE public.chat_messages (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  sender_id UUID NOT NULL,
+  sender_name TEXT,
+  receiver_id UUID NOT NULL,
+  receiver_name TEXT,
+  message TEXT NOT NULL,
+  read BOOLEAN DEFAULT false,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 35. Youth Projects
+CREATE TABLE public.youth_projects (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  title TEXT NOT NULL,
+  organizer TEXT,
+  description TEXT,
+  category TEXT,
+  date TEXT,
+  location TEXT,
+  image TEXT,
+  created_by UUID,
+  members INTEGER DEFAULT 1,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 36. Youth Members
+CREATE TABLE public.youth_members (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  project_id UUID REFERENCES public.youth_projects(id) ON DELETE CASCADE,
+  user_id UUID,
+  user_name TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE(project_id, user_id)
+);
+
+-- Function to increment youth members
+CREATE OR REPLACE FUNCTION public.increment_youth_members(project_id UUID)
+RETURNS VOID AS $$
+BEGIN
+  UPDATE public.youth_projects SET members = members + 1 WHERE id = project_id;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+ALTER TABLE public.announcements DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.hospitals DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.hospital_appointments DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.police_stations DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.police_reports DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.chat_messages DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.youth_projects DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.youth_members DISABLE ROW LEVEL SECURITY;
 
 -- Auto-create public.users & wallet on signup
 CREATE OR REPLACE FUNCTION public.handle_new_user()

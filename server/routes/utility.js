@@ -6,16 +6,19 @@ const router = express.Router();
 
 const DEMO_BILLS = [
   { id: 'demo-bill-1', utility_type: 'electricity', provider: 'REG (Rwanda Energy Group)', account_number: 'REG-872345', amount: 18500, due_date: '2026-06-15', status: 'unpaid' },
-  { id: 'demo-bill-2', utility_type: 'water', provider: 'WASAC', account_number: 'WAS-234567', amount: 8200, due_date: '2026-06-10', status: 'unpaid' },
+  { id: 'demo-bill-2', utility_type: 'water', provider: 'WASAC Rwanda', account_number: 'WAS-234567', amount: 8200, due_date: '2026-06-10', status: 'unpaid' },
   { id: 'demo-bill-3', utility_type: 'internet', provider: 'MTN Rwanda', account_number: 'MTN-678901', amount: 35000, due_date: '2026-06-20', status: 'unpaid' },
   { id: 'demo-bill-4', utility_type: 'electricity', provider: 'REG (Rwanda Energy Group)', account_number: 'REG-872345', amount: 18500, due_date: '2026-05-15', status: 'paid' },
-  { id: 'demo-bill-5', utility_type: 'water', provider: 'WASAC', account_number: 'WAS-234567', amount: 7600, due_date: '2026-05-10', status: 'paid' },
+  { id: 'demo-bill-5', utility_type: 'water', provider: 'WASAC Rwanda', account_number: 'WAS-234567', amount: 7600, due_date: '2026-05-10', status: 'paid' },
   { id: 'demo-bill-6', utility_type: 'internet', provider: 'Airtel Rwanda', account_number: 'AIR-345678', amount: 25000, due_date: '2026-06-25', status: 'unpaid' },
+  { id: 'demo-bill-7', utility_type: 'water', provider: 'A Nesa Services', account_number: 'AN-890123', amount: 5500, due_date: '2026-06-18', status: 'unpaid' },
+  { id: 'demo-bill-8', utility_type: 'water', provider: 'A Nesa Services', account_number: 'AN-456789', amount: 4800, due_date: '2026-05-22', status: 'paid' },
 ];
 
 const providers = [
   { id: 'reg', name: 'REG (Rwanda Energy Group)', type: 'electricity', icon: '⚡' },
-  { id: 'wasac', name: 'WASAC', type: 'water', icon: '💧' },
+  { id: 'anesa', name: 'A Nesa Services', type: 'water', icon: '💧' },
+  { id: 'wasac', name: 'WASAC Rwanda', type: 'water', icon: '💧' },
   { id: 'mtn', name: 'MTN Rwanda', type: 'internet', icon: '📶' },
   { id: 'airtel', name: 'Airtel Rwanda', type: 'internet', icon: '📶' },
   { id: 'liquid', name: 'Liquid Telecom', type: 'internet', icon: '📶' },
