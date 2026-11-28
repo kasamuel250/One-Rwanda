@@ -1,6 +1,25 @@
 const express = require('express');
 const supabase = require('../supabase');
+const { protect } = require('../middleware/auth');
+const { emitToUser } = require('../socket');
 const router = express.Router();
+
+router.use(protect);
+
+// GET /api/chat/unread/:userId  → count of unread messages directed at the user
+router.get('/unread/:userId', async (req, res) => {
+  try {
+    const { data, error } = await supabase
+      .from('chat_messages')
+      .select('id')
+      .eq('receiver_id', String(req.params.userId))
+      .eq('read', false);
+    if (error) return res.status(500).json({ message: error.message });
+    res.json({ count: (data || []).length });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
 
 router.get('/conversations/:userId', async (req, res) => {
   try {
@@ -46,7 +65,14 @@ router.post('/messages', async (req, res) => {
       sender_id, sender_name, receiver_id, receiver_name, message, read: false
     }).select().single();
     if (error) return res.status(500).json({ message: error.message });
-    res.status(201).json(data);
+
+    // Real-time delivery → receiver's socket room (if connected).
+    const payload = Array.isArray(data) ? data[0] : data;
+    emitToUser(receiver_id, 'message:new', { message: payload });
+    // Let the sender's conversation list refresh too.
+    emitToUser(sender_id, 'message:new', { message: payload });
+
+    res.status(201).json(payload);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

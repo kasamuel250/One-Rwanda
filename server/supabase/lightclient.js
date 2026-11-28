@@ -12,6 +12,7 @@ class SupabaseQuery {
     this.headers = { ...headers, apikey: key, Authorization: `Bearer ${key}` };
     this._count = null;
     this._single = false;
+    this._maybeSingle = false;
     this._head = false;
   }
 
@@ -20,6 +21,7 @@ class SupabaseQuery {
     q.params = [...this.params];
     q._count = this._count;
     q._single = this._single;
+    q._maybeSingle = this._maybeSingle;
     q._head = this._head;
     return q;
   }
@@ -41,8 +43,8 @@ class SupabaseQuery {
   }
   order(col, opts = {}) { return this._addParam(`order=${col}.${opts.ascending === false ? 'desc' : 'asc'}`); }
   limit(n) { return this._addParam(`limit=${n}`); }
-  single() { this._single = true; return this; }
-  maybeSingle() { return this; }
+  single() { this._single = true; this._maybeSingle = false; return this; }
+  maybeSingle() { this._single = true; this._maybeSingle = true; return this; }
 
   select(columns = '*') {
     const q = this._clone();
@@ -65,7 +67,10 @@ class SupabaseQuery {
 
     const res = await fetch(url, opts);
     if (this._single) {
-      if (res.status === 404) return { data: null, error: null };
+      if (res.status === 404) {
+        if (this._maybeSingle) return { data: null, error: null };
+        return { data: null, error: new Error('{"code":"PGRST116","details":"The result contains 0 rows","hint":null,"message":"Cannot coerce the result to a single JSON object"}') };
+      }
       if (!res.ok) {
         const errBody = await res.text();
         return { data: null, error: new Error(errBody) };

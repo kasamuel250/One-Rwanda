@@ -1,71 +1,87 @@
 const supabase = require('../supabase');
+const { loadAccountRow } = require('../services/profiles');
+const { getUserRoles, isAdmin, isPlatformAdmin } = require('../services/rbac');
 
+function unauthorized(res) {
+  return res.status(401).json({ message: 'Not authorized' });
+}
+
+function blockedStatus(account) {
+  const status = String(account?.status || '').toLowerCase();
+  const accountStatus = String(account?.account_status || '').toLowerCase();
+  return (
+    ['banned', 'suspended', 'inactive', 'disabled'].includes(status) ||
+    ['suspended', 'rejected', 'banned', 'inactive'].includes(accountStatus)
+  );
+}
+
+/*
+ * Verifies the Supabase access token, then loads the account + trusted roles
+ * from the database. No request body, username, user metadata or hardcoded
+ * token can grant a role.
+ */
 const protect = async (req, res, next) => {
   const header = req.headers.authorization;
 
   if (!header || !header.startsWith('Bearer ')) {
-    return res.status(401).json({ message: 'Not authorized' });
+    return unauthorized(res);
   }
 
+  const token = header.split(' ')[1];
+  if (!token) return unauthorized(res);
+
   try {
-    const token = header.split(' ')[1];
-
-    // Allow hardcoded admin bypass token
-    if (token === 'admin-token-001') {
-      req.user = {
-        id: 'admin-001',
-        name: 'Ka Samuel',
-        email: 'ka_samuel250',
-        role: 'admin',
-        approval_status: 'approved',
-        status: 'active',
-      };
-      return next();
-    }
-
-    const { data: { user }, error } = await supabase.auth.getUser(token);
-
-    if (error || !user) {
+    const { data, error } = await supabase.auth.getUser(token);
+    if (error || !data?.user) {
       return res.status(401).json({ message: 'Invalid or expired token' });
     }
 
-    // Try to get the user from public.users table
-    // If the table doesn't exist yet, fall back to auth user data
-    try {
-      const { data: dbUser } = await supabase
-        .from('users')
-        .select('*')
-        .eq('id', user.id)
-        .single();
+    const authUser = data.user;
 
-      if (dbUser) {
-        req.user = dbUser;
-        return next();
+    let loaded;
+    try {
+      loaded = await loadAccountRow(authUser.id, authUser);
+    } catch (error) {
+      if (error?.name === 'TypeError' || /fetch failed|enotfound|getaddrinfo|econnrefused/i.test(error?.message || '')) {
+        return res.status(503).json({ message: 'Database is currently unreachable. Please try again shortly.' });
       }
-    } catch (_) {
-      // public.users table likely doesn't exist yet
+      throw error;
     }
 
-    // Fallback: use auth user data directly
-    req.user = {
-      id: user.id,
-      name: user.user_metadata?.name || user.email?.split('@')[0] || 'User',
-      email: user.email,
-    };
+    const account = loaded.account;
+    if (blockedStatus(account)) {
+      return res.status(403).json({ message: 'Your account is suspended or inactive. Contact support.' });
+    }
 
-    // Ensure DB sync for future requests (idempotent)
-    try {
-      await supabase.from('users').insert({
-        id: user.id,
-        name: req.user.name,
-        email: user.email,
-      });
-    } catch (_) {}
+    const rbac = await getUserRoles(authUser.id, account.role);
+    account.roles = rbac.roles;
+    account.role = rbac.primary;
+    account.isAdmin = rbac.isAdmin;
+    account.isPlatformAdmin = rbac.isPlatformAdmin;
 
-    next();
-  } catch {
+    req.authUser = authUser;
+    req.user = account;
+    return next();
+  } catch (error) {
+    console.error('Auth verification failed:', error?.message || error);
     return res.status(401).json({ message: 'Invalid token' });
   }
 };
 
-module.exports = { protect };
+const requireAdmin = (req, res, next) => {
+  if (isAdmin(req.user?.roles || [req.user?.role])) return next();
+  return res.status(403).json({ message: 'Admin access only' });
+};
+
+const requirePlatformAdmin = (req, res, next) => {
+  if (isPlatformAdmin(req.user?.roles || [req.user?.role])) return next();
+  return res.status(403).json({ message: 'Platform administrator access required.' });
+};
+
+const requireRole = (...roles) => (req, res, next) => {
+  const owned = new Set((req.user?.roles || [req.user?.role]).map((r) => String(r).toLowerCase()));
+  if (roles.map((r) => String(r).toLowerCase()).some((r) => owned.has(r))) return next();
+  return res.status(403).json({ message: 'You do not have access to this resource.' });
+};
+
+module.exports = { protect, requireAdmin, requirePlatformAdmin, requireRole };

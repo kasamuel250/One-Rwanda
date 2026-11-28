@@ -1,16 +1,24 @@
--- One Rwanda Supabase Schema — Smart Nation v2.0
--- Run this in Supabase SQL Editor to create all tables
+-- One Rwanda Supabase Schema — Smart Nation v2.0 & v3.0
+-- Run this in Supabase SQL Editor to safely create missing tables
 
 -- 1. Users (extends Supabase Auth)
-CREATE TABLE public.users (
+CREATE TABLE IF NOT EXISTS public.users (
   id UUID REFERENCES auth.users(id) PRIMARY KEY,
   name TEXT NOT NULL,
   email TEXT UNIQUE NOT NULL,
+  username TEXT UNIQUE,
+  mobile TEXT UNIQUE,
   phone TEXT,
   national_id TEXT UNIQUE,
   role TEXT DEFAULT 'citizen',
   approval_status TEXT DEFAULT 'approved',
+  status TEXT DEFAULT 'active',
   school_id UUID,
+  province TEXT,
+  district TEXT,
+  sector TEXT,
+  cell TEXT,
+  village TEXT,
   address JSONB DEFAULT '{}',
   consent_flags INTEGER DEFAULT 0,
   created_at TIMESTAMPTZ DEFAULT NOW(),
@@ -18,7 +26,7 @@ CREATE TABLE public.users (
 );
 
 -- 2. Citizen Profiles (extended)
-CREATE TABLE public.citizen_profiles (
+CREATE TABLE IF NOT EXISTS public.citizen_profiles (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   user_id UUID REFERENCES public.users(id) UNIQUE NOT NULL,
   date_of_birth DATE,
@@ -34,7 +42,7 @@ CREATE TABLE public.citizen_profiles (
 );
 
 -- 3. Wallets
-CREATE TABLE public.wallets (
+CREATE TABLE IF NOT EXISTS public.wallets (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   user_id UUID REFERENCES public.users(id) UNIQUE NOT NULL,
   balance NUMERIC DEFAULT 0 CHECK (balance >= 0),
@@ -46,7 +54,7 @@ CREATE TABLE public.wallets (
 );
 
 -- 4. Transactions (enhanced)
-CREATE TABLE public.transactions (
+CREATE TABLE IF NOT EXISTS public.transactions (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   user_id UUID REFERENCES public.users(id) NOT NULL,
   from_wallet UUID REFERENCES public.wallets(id),
@@ -64,7 +72,7 @@ CREATE TABLE public.transactions (
 );
 
 -- 5. Micro Loans
-CREATE TABLE public.micro_loans (
+CREATE TABLE IF NOT EXISTS public.micro_loans (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   user_id UUID REFERENCES public.users(id) NOT NULL,
   amount NUMERIC NOT NULL,
@@ -81,7 +89,7 @@ CREATE TABLE public.micro_loans (
 );
 
 -- 6. Digital Documents / GovTech
-CREATE TABLE public.digital_documents (
+CREATE TABLE IF NOT EXISTS public.digital_documents (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   user_id UUID REFERENCES public.users(id) NOT NULL,
   document_type TEXT CHECK (document_type IN ('birth_certificate','marriage_cert','land_title','national_id','other')) NOT NULL,
@@ -94,8 +102,8 @@ CREATE TABLE public.digital_documents (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 7. Input Products (existing)
-CREATE TABLE public.input_products (
+-- 7. Input Products
+CREATE TABLE IF NOT EXISTS public.input_products (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   name TEXT NOT NULL,
   category TEXT CHECK (category IN ('seed','manure','fertilizer','tool','other')) NOT NULL,
@@ -110,8 +118,8 @@ CREATE TABLE public.input_products (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 8. Harvest Listings (existing)
-CREATE TABLE public.harvest_listings (
+-- 8. Harvest Listings
+CREATE TABLE IF NOT EXISTS public.harvest_listings (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   user_id UUID REFERENCES public.users(id) NOT NULL,
   crop TEXT NOT NULL,
@@ -127,8 +135,8 @@ CREATE TABLE public.harvest_listings (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 9. Traders (existing)
-CREATE TABLE public.traders (
+-- 9. Traders
+CREATE TABLE IF NOT EXISTS public.traders (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   name TEXT NOT NULL,
   business TEXT,
@@ -143,8 +151,8 @@ CREATE TABLE public.traders (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 10. Market Prices (existing)
-CREATE TABLE public.market_prices (
+-- 10. Market Prices
+CREATE TABLE IF NOT EXISTS public.market_prices (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   crop TEXT NOT NULL,
   province TEXT NOT NULL,
@@ -157,7 +165,7 @@ CREATE TABLE public.market_prices (
 );
 
 -- 11. Group Buys (Agri-Chain)
-CREATE TABLE public.group_buys (
+CREATE TABLE IF NOT EXISTS public.group_buys (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   product_name TEXT NOT NULL,
   target_quantity NUMERIC NOT NULL,
@@ -173,7 +181,7 @@ CREATE TABLE public.group_buys (
 );
 
 -- 12. Logistics Orders (Agri-Chain)
-CREATE TABLE public.logistics_orders (
+CREATE TABLE IF NOT EXISTS public.logistics_orders (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   user_id UUID REFERENCES public.users(id) NOT NULL,
   pickup_location TEXT NOT NULL,
@@ -190,7 +198,7 @@ CREATE TABLE public.logistics_orders (
 );
 
 -- 13. Job Postings
-CREATE TABLE public.job_postings (
+CREATE TABLE IF NOT EXISTS public.job_postings (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   user_id UUID REFERENCES public.users(id) NOT NULL,
   title TEXT NOT NULL,
@@ -208,7 +216,7 @@ CREATE TABLE public.job_postings (
 );
 
 -- 14. Job Applications
-CREATE TABLE public.job_applications (
+CREATE TABLE IF NOT EXISTS public.job_applications (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   job_id UUID REFERENCES public.job_postings(id) NOT NULL,
   user_id UUID REFERENCES public.users(id) NOT NULL,
@@ -220,7 +228,7 @@ CREATE TABLE public.job_applications (
 );
 
 -- 15. Talent Profiles
-CREATE TABLE public.talent_profiles (
+CREATE TABLE IF NOT EXISTS public.talent_profiles (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   user_id UUID REFERENCES public.users(id) UNIQUE NOT NULL,
   skills TEXT[] DEFAULT '{}',
@@ -235,7 +243,7 @@ CREATE TABLE public.talent_profiles (
 );
 
 -- 16. Creative Professionals
-CREATE TABLE public.creative_profiles (
+CREATE TABLE IF NOT EXISTS public.creative_profiles (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   user_id UUID REFERENCES public.users(id) UNIQUE NOT NULL,
   profession TEXT NOT NULL,
@@ -252,7 +260,7 @@ CREATE TABLE public.creative_profiles (
 );
 
 -- 17. Event Bookings (Creative Economy)
-CREATE TABLE public.event_bookings (
+CREATE TABLE IF NOT EXISTS public.event_bookings (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   organizer_id UUID REFERENCES public.users(id) NOT NULL,
   creative_id UUID REFERENCES public.creative_profiles(id),
@@ -268,7 +276,7 @@ CREATE TABLE public.event_bookings (
 );
 
 -- 18. Utility Bills
-CREATE TABLE public.utility_bills (
+CREATE TABLE IF NOT EXISTS public.utility_bills (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   user_id UUID REFERENCES public.users(id) NOT NULL,
   utility_type TEXT CHECK (utility_type IN ('water','electricity','internet')) NOT NULL,
@@ -283,7 +291,7 @@ CREATE TABLE public.utility_bills (
 );
 
 -- 19. Transit Routes
-CREATE TABLE public.transit_routes (
+CREATE TABLE IF NOT EXISTS public.transit_routes (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   route_code TEXT UNIQUE NOT NULL,
   company TEXT,
@@ -297,7 +305,7 @@ CREATE TABLE public.transit_routes (
 );
 
 -- 20. University Applications
-CREATE TABLE public.university_applications (
+CREATE TABLE IF NOT EXISTS public.university_applications (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   user_id UUID REFERENCES public.users(id) NOT NULL,
   university_id TEXT NOT NULL,
@@ -314,7 +322,7 @@ CREATE TABLE public.university_applications (
 );
 
 -- 21. Venues (stadiums, arenas, etc.)
-CREATE TABLE public.venues (
+CREATE TABLE IF NOT EXISTS public.venues (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   name TEXT NOT NULL,
   type TEXT CHECK (type IN ('stadium','arena','theatre','conference_hall','outdoor','other')) DEFAULT 'stadium',
@@ -329,7 +337,7 @@ CREATE TABLE public.venues (
 );
 
 -- 22. Venue Sections (parts/zones of a venue)
-CREATE TABLE public.venue_sections (
+CREATE TABLE IF NOT EXISTS public.venue_sections (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   venue_id UUID REFERENCES public.venues(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
@@ -340,7 +348,7 @@ CREATE TABLE public.venue_sections (
 );
 
 -- 23. Sporting Events / Matches
-CREATE TABLE public.sporting_events (
+CREATE TABLE IF NOT EXISTS public.sporting_events (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   venue_id UUID REFERENCES public.venues(id) ON DELETE CASCADE,
   title TEXT NOT NULL,
@@ -354,7 +362,7 @@ CREATE TABLE public.sporting_events (
 );
 
 -- 24. Event Ticket Pricing (per section per event)
-CREATE TABLE public.event_ticket_pricing (
+CREATE TABLE IF NOT EXISTS public.event_ticket_pricing (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   event_id UUID REFERENCES public.sporting_events(id) ON DELETE CASCADE,
   section_id UUID REFERENCES public.venue_sections(id) ON DELETE CASCADE,
@@ -365,7 +373,7 @@ CREATE TABLE public.event_ticket_pricing (
 );
 
 -- 25. Ticket Bookings
-CREATE TABLE public.ticket_bookings (
+CREATE TABLE IF NOT EXISTS public.ticket_bookings (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   user_id UUID REFERENCES public.users(id) NOT NULL,
   event_id UUID REFERENCES public.sporting_events(id) NOT NULL,
@@ -380,7 +388,7 @@ CREATE TABLE public.ticket_bookings (
 );
 
 -- 26. Schools Directory
-CREATE TABLE public.schools (
+CREATE TABLE IF NOT EXISTS public.schools (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   name TEXT NOT NULL,
   location TEXT,
@@ -398,7 +406,7 @@ CREATE TABLE public.schools (
 );
 
 -- 27. School Applications
-CREATE TABLE public.school_applications (
+CREATE TABLE IF NOT EXISTS public.school_applications (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   user_id UUID REFERENCES public.users(id) NOT NULL,
   school_id UUID REFERENCES public.schools(id) NOT NULL,
@@ -415,7 +423,7 @@ CREATE TABLE public.school_applications (
 );
 
 -- 28. Buyer Requests (for trader dashboard)
-CREATE TABLE public.buyer_requests (
+CREATE TABLE IF NOT EXISTS public.buyer_requests (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   trader_id UUID REFERENCES public.users(id) NOT NULL,
   buyer_name TEXT NOT NULL,
@@ -432,35 +440,35 @@ CREATE TABLE public.buyer_requests (
 );
 
 -- Indexes
-CREATE INDEX idx_transactions_user ON public.transactions(user_id);
-CREATE INDEX idx_transactions_created ON public.transactions(created_at DESC);
-CREATE INDEX idx_harvest_listings_province ON public.harvest_listings(province);
-CREATE INDEX idx_harvest_listings_status ON public.harvest_listings(status);
-CREATE INDEX idx_traders_province ON public.traders(province);
-CREATE INDEX idx_market_prices_province ON public.market_prices(province);
-CREATE INDEX idx_market_prices_crop ON public.market_prices(crop);
-CREATE INDEX idx_job_postings_sector ON public.job_postings(sector);
-CREATE INDEX idx_job_postings_status ON public.job_postings(status);
-CREATE INDEX idx_creative_profiles_profession ON public.creative_profiles(profession);
-CREATE INDEX idx_event_bookings_status ON public.event_bookings(status);
-CREATE INDEX idx_utility_bills_user ON public.utility_bills(user_id);
-CREATE INDEX idx_utility_bills_status ON public.utility_bills(status);
-CREATE INDEX idx_digital_documents_user ON public.digital_documents(user_id);
-CREATE INDEX idx_micro_loans_user ON public.micro_loans(user_id);
-CREATE INDEX idx_venues_city ON public.venues(city);
-CREATE INDEX idx_sporting_events_date ON public.sporting_events(event_date);
-CREATE INDEX idx_sporting_events_type ON public.sporting_events(event_type);
-CREATE INDEX idx_sporting_events_venue ON public.sporting_events(venue_id);
-CREATE INDEX idx_event_ticket_pricing_event ON public.event_ticket_pricing(event_id);
-CREATE INDEX idx_ticket_bookings_user ON public.ticket_bookings(user_id);
-CREATE INDEX idx_schools_district ON public.schools(district);
-CREATE INDEX idx_schools_sector ON public.schools(sector);
-CREATE INDEX idx_schools_category ON public.schools(category);
-CREATE INDEX idx_school_applications_school ON public.school_applications(school_id);
-CREATE INDEX idx_school_applications_user ON public.school_applications(user_id);
-CREATE INDEX idx_school_applications_status ON public.school_applications(status);
-CREATE INDEX idx_buyer_requests_trader ON public.buyer_requests(trader_id);
-CREATE INDEX idx_buyer_requests_status ON public.buyer_requests(status);
+CREATE INDEX IF NOT EXISTS idx_transactions_user ON public.transactions(user_id);
+CREATE INDEX IF NOT EXISTS idx_transactions_created ON public.transactions(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_harvest_listings_province ON public.harvest_listings(province);
+CREATE INDEX IF NOT EXISTS idx_harvest_listings_status ON public.harvest_listings(status);
+CREATE INDEX IF NOT EXISTS idx_traders_province ON public.traders(province);
+CREATE INDEX IF NOT EXISTS idx_market_prices_province ON public.market_prices(province);
+CREATE INDEX IF NOT EXISTS idx_market_prices_crop ON public.market_prices(crop);
+CREATE INDEX IF NOT EXISTS idx_job_postings_sector ON public.job_postings(sector);
+CREATE INDEX IF NOT EXISTS idx_job_postings_status ON public.job_postings(status);
+CREATE INDEX IF NOT EXISTS idx_creative_profiles_profession ON public.creative_profiles(profession);
+CREATE INDEX IF NOT EXISTS idx_event_bookings_status ON public.event_bookings(status);
+CREATE INDEX IF NOT EXISTS idx_utility_bills_user ON public.utility_bills(user_id);
+CREATE INDEX IF NOT EXISTS idx_utility_bills_status ON public.utility_bills(status);
+CREATE INDEX IF NOT EXISTS idx_digital_documents_user ON public.digital_documents(user_id);
+CREATE INDEX IF NOT EXISTS idx_micro_loans_user ON public.micro_loans(user_id);
+CREATE INDEX IF NOT EXISTS idx_venues_city ON public.venues(city);
+CREATE INDEX IF NOT EXISTS idx_sporting_events_date ON public.sporting_events(event_date);
+CREATE INDEX IF NOT EXISTS idx_sporting_events_type ON public.sporting_events(event_type);
+CREATE INDEX IF NOT EXISTS idx_sporting_events_venue ON public.sporting_events(venue_id);
+CREATE INDEX IF NOT EXISTS idx_event_ticket_pricing_event ON public.event_ticket_pricing(event_id);
+CREATE INDEX IF NOT EXISTS idx_ticket_bookings_user ON public.ticket_bookings(user_id);
+CREATE INDEX IF NOT EXISTS idx_schools_district ON public.schools(district);
+CREATE INDEX IF NOT EXISTS idx_schools_sector ON public.schools(sector);
+CREATE INDEX IF NOT EXISTS idx_schools_category ON public.schools(category);
+CREATE INDEX IF NOT EXISTS idx_school_applications_school ON public.school_applications(school_id);
+CREATE INDEX IF NOT EXISTS idx_school_applications_user ON public.school_applications(user_id);
+CREATE INDEX IF NOT EXISTS idx_school_applications_status ON public.school_applications(status);
+CREATE INDEX IF NOT EXISTS idx_buyer_requests_trader ON public.buyer_requests(trader_id);
+CREATE INDEX IF NOT EXISTS idx_buyer_requests_status ON public.buyer_requests(status);
 
 -- Disable RLS for demo
 ALTER TABLE public.users DISABLE ROW LEVEL SECURITY;
@@ -495,7 +503,7 @@ ALTER TABLE public.buyer_requests DISABLE ROW LEVEL SECURITY;
 -- New tables for v3.0 features
 
 -- 29. Announcements
-CREATE TABLE public.announcements (
+CREATE TABLE IF NOT EXISTS public.announcements (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   name TEXT NOT NULL,
   email TEXT,
@@ -506,7 +514,7 @@ CREATE TABLE public.announcements (
 );
 
 -- 30. Hospitals
-CREATE TABLE public.hospitals (
+CREATE TABLE IF NOT EXISTS public.hospitals (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   name TEXT NOT NULL,
   location TEXT,
@@ -520,7 +528,7 @@ CREATE TABLE public.hospitals (
 );
 
 -- 31. Hospital Appointments
-CREATE TABLE public.hospital_appointments (
+CREATE TABLE IF NOT EXISTS public.hospital_appointments (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   patient_id UUID,
   patient_name TEXT NOT NULL,
@@ -539,7 +547,7 @@ CREATE TABLE public.hospital_appointments (
 );
 
 -- 32. Police Stations
-CREATE TABLE public.police_stations (
+CREATE TABLE IF NOT EXISTS public.police_stations (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   name TEXT NOT NULL,
   location TEXT,
@@ -552,7 +560,7 @@ CREATE TABLE public.police_stations (
 );
 
 -- 33. Police Reports
-CREATE TABLE public.police_reports (
+CREATE TABLE IF NOT EXISTS public.police_reports (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   user_id UUID,
   user_name TEXT NOT NULL,
@@ -567,7 +575,7 @@ CREATE TABLE public.police_reports (
 );
 
 -- 34. Chat Messages
-CREATE TABLE public.chat_messages (
+CREATE TABLE IF NOT EXISTS public.chat_messages (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   sender_id UUID NOT NULL,
   sender_name TEXT,
@@ -579,7 +587,7 @@ CREATE TABLE public.chat_messages (
 );
 
 -- 35. Youth Projects
-CREATE TABLE public.youth_projects (
+CREATE TABLE IF NOT EXISTS public.youth_projects (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   title TEXT NOT NULL,
   organizer TEXT,
@@ -594,7 +602,7 @@ CREATE TABLE public.youth_projects (
 );
 
 -- 36. Youth Members
-CREATE TABLE public.youth_members (
+CREATE TABLE IF NOT EXISTS public.youth_members (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   project_id UUID REFERENCES public.youth_projects(id) ON DELETE CASCADE,
   user_id UUID,
@@ -602,6 +610,25 @@ CREATE TABLE public.youth_members (
   created_at TIMESTAMPTZ DEFAULT NOW(),
   UNIQUE(project_id, user_id)
 );
+
+-- 0) Audit Logs (generic action recorder)
+CREATE TABLE IF NOT EXISTS public.audit_logs (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  request_id TEXT,
+  actor_user_id UUID,
+  action_type TEXT NOT NULL,
+  target_type TEXT,
+  target_id TEXT,
+  status TEXT NOT NULL CHECK (status IN ('success','failed')),
+  error_message TEXT,
+  metadata JSONB NOT NULL DEFAULT '{}'
+);
+
+CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON public.audit_logs(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_actor_user_id ON public.audit_logs(actor_user_id);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_action_type ON public.audit_logs(action_type);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_target ON public.audit_logs(target_type, target_id);
 
 -- Function to increment youth members
 CREATE OR REPLACE FUNCTION public.increment_youth_members(project_id UUID)
@@ -625,13 +652,106 @@ CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER AS $$
 BEGIN
   INSERT INTO public.users (id, name, email)
-  VALUES (NEW.id, NEW.raw_user_meta_data->>'name', NEW.email);
+  VALUES (NEW.id, NEW.raw_user_meta_data->>'name', NEW.email)
+  ON CONFLICT (id) DO NOTHING;
+  
   INSERT INTO public.wallets (user_id, balance, currency)
-  VALUES (NEW.id, 0, 'RWF');
+  VALUES (NEW.id, 0, 'RWF')
+  ON CONFLICT (user_id) DO NOTHING;
+  
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
-CREATE OR REPLACE TRIGGER on_auth_user_created
+-- Drop trigger if it exists to avoid duplicate errors, then recreate
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+
+CREATE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
   FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+
+-- ═══════════════════════════════════════════════════════════════
+-- v4.0 — Social / Marketplace (Feed, Reels, Messages, Alerts)
+-- ═══════════════════════════════════════════════════════════════
+
+-- 37. Social Posts (unified feed: text posts, image posts, video reels)
+-- user_id is TEXT to support both Supabase UUIDs and the admin bypass id.
+CREATE TABLE IF NOT EXISTS public.social_posts (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  author_name TEXT,
+  author_avatar TEXT,
+  author_role TEXT,
+  post_type TEXT CHECK (post_type IN ('text','image','reel')) NOT NULL DEFAULT 'text',
+  caption TEXT,
+  media_data TEXT,
+  media_type TEXT,
+  likes_count INTEGER DEFAULT 0,
+  comments_count INTEGER DEFAULT 0,
+  shares_count INTEGER DEFAULT 0,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 38. Post Likes (one like per user per post)
+CREATE TABLE IF NOT EXISTS public.social_likes (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  post_id UUID REFERENCES public.social_posts(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE(post_id, user_id)
+);
+
+-- 39. Post Comments
+CREATE TABLE IF NOT EXISTS public.social_comments (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  post_id UUID REFERENCES public.social_posts(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL,
+  author_name TEXT,
+  author_avatar TEXT,
+  text TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 40. Notifications (likes, comments, messages, follows)
+-- user_id = recipient, actor_id = the person who triggered it.
+CREATE TABLE IF NOT EXISTS public.notifications (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  actor_id TEXT,
+  actor_name TEXT,
+  actor_avatar TEXT,
+  type TEXT CHECK (type IN ('like','comment','message','follow','share','system')) DEFAULT 'system',
+  entity_id TEXT,
+  message TEXT,
+  link TEXT,
+  read BOOLEAN DEFAULT false,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 41. Follows (optional social graph)
+CREATE TABLE IF NOT EXISTS public.follows (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  follower_id TEXT NOT NULL,
+  following_id TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE(follower_id, following_id)
+);
+
+-- Indexes for social tables
+CREATE INDEX IF NOT EXISTS idx_social_posts_type ON public.social_posts(post_type);
+CREATE INDEX IF NOT EXISTS idx_social_posts_created ON public.social_posts(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_social_posts_user ON public.social_posts(user_id);
+CREATE INDEX IF NOT EXISTS idx_social_likes_post ON public.social_likes(post_id);
+CREATE INDEX IF NOT EXISTS idx_social_likes_user ON public.social_likes(user_id);
+CREATE INDEX IF NOT EXISTS idx_social_comments_post ON public.social_comments(post_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_user ON public.notifications(user_id);
+CREATE INDEX IF NOT EXISTS idx_notifications_created ON public.notifications(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_follows_follower ON public.follows(follower_id);
+CREATE INDEX IF NOT EXISTS idx_follows_following ON public.follows(following_id);
+
+-- Disable RLS for demo (matches the rest of the schema)
+ALTER TABLE public.social_posts DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.social_likes DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.social_comments DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.notifications DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.follows DISABLE ROW LEVEL SECURITY;

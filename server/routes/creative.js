@@ -13,6 +13,8 @@ const DEMO_CREATIVES = [
   { id: 'demo-cr-6', profession: 'Event MC', bio: 'Professional master of ceremonies for weddings, corporate events, and festivals.', portfolio_urls: [], equipment_list: ['Wireless mic system'], base_rate: 100000, location: 'Musanze', rating_avg: 4.4, verified: false, user: { name: 'James Kagabo' } },
   { id: 'demo-cr-7', profession: 'Traditional Dancer', bio: 'Traditional Intore dance troupe available for cultural events and ceremonies.', portfolio_urls: ['https://youtube.com/demo2'], equipment_list: ['Traditional attire', 'Drums'], base_rate: 300000, location: 'Huye', rating_avg: 4.9, verified: true, user: { name: 'Intore Cultural Group' } },
   { id: 'demo-cr-8', profession: 'Caterer', bio: 'Full-service catering for events up to 500 guests. Rwandan and international cuisine.', portfolio_urls: [], equipment_list: ['Full kitchen setup', 'Serving equipment'], base_rate: 500000, location: 'Kacyiru, Kigali', rating_avg: 4.3, verified: true, user: { name: 'Amina Uwase' } },
+  { id: 'demo-cr-9', profession: 'Event Decorator', bio: 'Luxury event styling and decoration. Transforming venues into unforgettable experiences.', portfolio_urls: [], equipment_list: ['Floral arrangements', 'Lighting setup', 'Décor collection'], base_rate: 180000, location: 'Kibagabaga, Kigali', rating_avg: 4.7, verified: true, user: { name: 'Grace Mukamana' } },
+  { id: 'demo-cr-10', profession: 'Makeup Artist', bio: 'Professional bridal and event makeup. Certified with international beauty standards.', portfolio_urls: [], equipment_list: ['Professional kit', 'Airbrush system'], base_rate: 70000, location: 'Kimironko, Kigali', rating_avg: 4.8, verified: true, user: { name: 'Jessica Imanizabayo' } },
 ];
 
 const professions = [

@@ -102,8 +102,12 @@ router.get('/products', async (req, res) => {
     query = query.eq('available', true).order('category').order('name');
     const { data } = await query;
     res.json({ products: data || [] });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+  } catch (_) {
+    let products = DEMO_PRODUCTS;
+    if (req.query.category) {
+      products = products.filter((p) => p.category === req.query.category);
+    }
+    res.json({ products });
   }
 });
 
@@ -163,8 +167,8 @@ router.get('/harvest', async (req, res) => {
       user: l.users,
     }));
     res.json({ listings });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+  } catch (_) {
+    res.json({ listings: [] });
   }
 });
 
@@ -209,8 +213,10 @@ router.get('/traders', async (req, res) => {
     query = query.order('verified', { ascending: false }).order('rating', { ascending: false });
     const { data } = await query;
     res.json({ traders: data || [] });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+  } catch (_) {
+    let traders = DEMO_TRADERS;
+    if (req.query.province) traders = traders.filter((t) => t.province === req.query.province);
+    res.json({ traders });
   }
 });
 
@@ -240,6 +246,37 @@ router.post('/logistics', protect, async (req, res) => {
   }
 });
 
+const DEMO_PRICES = [
+  { crop: 'Maize', province: 'Kigali', min_price: 350, max_price: 550, unit: 'kg', trend: 'stable' },
+  { crop: 'Maize', province: 'Eastern', min_price: 300, max_price: 450, unit: 'kg', trend: 'down' },
+  { crop: 'Maize', province: 'Northern', min_price: 320, max_price: 480, unit: 'kg', trend: 'up' },
+  { crop: 'Maize', province: 'Western', min_price: 310, max_price: 460, unit: 'kg', trend: 'stable' },
+  { crop: 'Maize', province: 'Southern', min_price: 330, max_price: 500, unit: 'kg', trend: 'stable' },
+  { crop: 'Beans', province: 'Kigali', min_price: 600, max_price: 900, unit: 'kg', trend: 'up' },
+  { crop: 'Beans', province: 'Eastern', min_price: 550, max_price: 800, unit: 'kg', trend: 'stable' },
+  { crop: 'Beans', province: 'Northern', min_price: 580, max_price: 850, unit: 'kg', trend: 'stable' },
+  { crop: 'Beans', province: 'Western', min_price: 560, max_price: 820, unit: 'kg', trend: 'down' },
+  { crop: 'Beans', province: 'Southern', min_price: 600, max_price: 880, unit: 'kg', trend: 'up' },
+  { crop: 'Rice', province: 'Kigali', min_price: 1100, max_price: 1500, unit: 'kg', trend: 'stable' },
+  { crop: 'Rice', province: 'Eastern', min_price: 1000, max_price: 1400, unit: 'kg', trend: 'up' },
+  { crop: 'Rice', province: 'Southern', min_price: 1050, max_price: 1450, unit: 'kg', trend: 'stable' },
+  { crop: 'Irish Potato', province: 'Kigali', min_price: 450, max_price: 650, unit: 'kg', trend: 'down' },
+  { crop: 'Irish Potato', province: 'Northern', min_price: 400, max_price: 580, unit: 'kg', trend: 'stable' },
+  { crop: 'Irish Potato', province: 'Western', min_price: 420, max_price: 600, unit: 'kg', trend: 'up' },
+  { crop: 'Tomato', province: 'Kigali', min_price: 700, max_price: 1100, unit: 'kg', trend: 'up' },
+  { crop: 'Tomato', province: 'Eastern', min_price: 600, max_price: 900, unit: 'kg', trend: 'stable' },
+  { crop: 'Tomato', province: 'Southern', min_price: 650, max_price: 950, unit: 'kg', trend: 'stable' },
+  { crop: 'Cassava', province: 'Kigali', min_price: 300, max_price: 450, unit: 'kg', trend: 'stable' },
+  { crop: 'Cassava', province: 'Eastern', min_price: 250, max_price: 380, unit: 'kg', trend: 'down' },
+  { crop: 'Cassava', province: 'Western', min_price: 280, max_price: 400, unit: 'kg', trend: 'stable' },
+  { crop: 'Cabbage', province: 'Kigali', min_price: 250, max_price: 400, unit: 'piece', trend: 'stable' },
+  { crop: 'Cabbage', province: 'Northern', min_price: 200, max_price: 350, unit: 'piece', trend: 'down' },
+  { crop: 'Cabbage', province: 'Southern', min_price: 220, max_price: 380, unit: 'piece', trend: 'stable' },
+  { crop: 'Banana', province: 'Kigali', min_price: 200, max_price: 350, unit: 'bunch', trend: 'up' },
+  { crop: 'Banana', province: 'Eastern', min_price: 150, max_price: 280, unit: 'bunch', trend: 'stable' },
+  { crop: 'Banana', province: 'Western', min_price: 180, max_price: 300, unit: 'bunch', trend: 'stable' },
+];
+
 router.get('/prices', async (req, res) => {
   try {
     const { province, crop } = req.query;
@@ -256,8 +293,11 @@ router.get('/prices', async (req, res) => {
       max_price: undefined,
     }));
     res.json({ prices });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+  } catch (_) {
+    let prices = DEMO_PRICES;
+    if (req.query.province) prices = prices.filter((p) => p.province === req.query.province);
+    if (req.query.crop) prices = prices.filter((p) => p.crop.toLowerCase().includes(req.query.crop.toLowerCase()));
+    res.json({ prices: prices.map((p) => ({ ...p, minPrice: p.min_price, maxPrice: p.max_price })) });
   }
 });
 

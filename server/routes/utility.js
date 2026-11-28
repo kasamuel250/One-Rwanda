@@ -1,6 +1,5 @@
 const express = require('express');
 const supabase = require('../supabase');
-const { protect } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -16,45 +15,64 @@ const DEMO_BILLS = [
 ];
 
 const providers = [
-  { id: 'reg', name: 'REG (Rwanda Energy Group)', type: 'electricity', icon: '⚡' },
-  { id: 'anesa', name: 'A Nesa Services', type: 'water', icon: '💧' },
-  { id: 'wasac', name: 'WASAC Rwanda', type: 'water', icon: '💧' },
-  { id: 'mtn', name: 'MTN Rwanda', type: 'internet', icon: '📶' },
-  { id: 'airtel', name: 'Airtel Rwanda', type: 'internet', icon: '📶' },
-  { id: 'liquid', name: 'Liquid Telecom', type: 'internet', icon: '📶' },
+  { id: 'reg', name: 'REG (Rwanda Energy Group)', type: 'electricity', icon: 'bolt' },
+  { id: 'anesa', name: 'A Nesa Services', type: 'water', icon: 'droplet' },
+  { id: 'wasac', name: 'WASAC Rwanda', type: 'water', icon: 'droplet' },
+  { id: 'mtn', name: 'MTN Rwanda', type: 'internet', icon: 'wifi' },
+  { id: 'airtel', name: 'Airtel Rwanda', type: 'internet', icon: 'wifi' },
+  { id: 'liquid', name: 'Liquid Telecom', type: 'internet', icon: 'wifi' },
 ];
 
 router.get('/providers', (req, res) => res.json({ providers }));
 
-router.get('/bills', protect, async (req, res) => {
+router.get('/bills', async (req, res) => {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith('Bearer ')) {
+    return res.json({ bills: DEMO_BILLS });
+  }
   try {
-    const { data } = await supabase.from('utility_bills').select('*').eq('user_id', req.user.id).order('due_date', { ascending: true });
-    if (data && data.length > 0) return res.json({ bills: data });
+    const token = header.split(' ')[1];
+    const { data: { user } } = await supabase.auth.getUser(token);
+    if (user && user.id) {
+      const { data } = await supabase.from('utility_bills').select('*').eq('user_id', user.id).order('due_date', { ascending: true });
+      if (data && data.length > 0) return res.json({ bills: data });
+    }
   } catch (_) {}
   res.json({ bills: DEMO_BILLS });
 });
 
-router.post('/bills/pay', protect, async (req, res) => {
+async function getUserIdFromToken(req) {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith('Bearer ')) return null;
+  try {
+    const token = header.split(' ')[1];
+    const { data: { user } } = await supabase.auth.getUser(token);
+    return user?.id || null;
+  } catch { return null; }
+}
+
+router.post('/bills/pay', async (req, res) => {
   try {
     const { billId, accountNumber, amount, provider } = req.body;
     if (!billId && !accountNumber) return res.status(400).json({ message: 'Bill ID or account number required' });
 
+    const userId = await getUserIdFromToken(req);
     const ref = `UTL-${Date.now().toString(36).toUpperCase()}`;
 
-    // Try Supabase
-    try {
-      const { data: wallet } = await supabase.from('wallets').select('*').eq('user_id', req.user.id).single();
-      if (wallet && wallet.balance >= (amount || 0)) {
-        await supabase.from('wallets').update({ balance: wallet.balance - amount }).eq('id', wallet.id);
-        if (billId) await supabase.from('utility_bills').update({ status: 'paid', paid_at: new Date().toISOString() }).eq('id', billId);
-        await supabase.from('transactions').insert({
-          user_id: req.user.id, service: 'utility', type: 'bill_payment', amount: amount || 0,
-          details: { billId, accountNumber, provider }, reference: ref,
-        });
-      }
-    } catch (_) {}
+    if (userId) {
+      try {
+        const { data: wallet } = await supabase.from('wallets').select('*').eq('user_id', userId).single();
+        if (wallet && wallet.balance >= (amount || 0)) {
+          await supabase.from('wallets').update({ balance: wallet.balance - amount }).eq('id', wallet.id);
+          if (billId) await supabase.from('utility_bills').update({ status: 'paid', paid_at: new Date().toISOString() }).eq('id', billId);
+          await supabase.from('transactions').insert({
+            user_id: userId, service: 'utility', type: 'bill_payment', amount: amount || 0,
+            details: { billId, accountNumber, provider }, reference: ref,
+          });
+        }
+      } catch (_) {}
+    }
 
-    // Find the demo bill
     const bill = DEMO_BILLS.find((b) => b.id === billId);
     res.json({
       message: `Payment of ${(amount || bill?.amount || 0).toLocaleString()} RWF to ${provider || bill?.provider || 'Utility'} completed`,
